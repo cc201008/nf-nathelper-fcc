@@ -144,6 +144,12 @@ static int fcc_parse_request(const u8 *payload, unsigned int len,
  * points at the current hop — so the media source needs no address
  * rewriting.  Expectations of other clients are left alone.
  *
+ * Use nf_ct_unexpect_related() rather than nf_ct_remove_expect(): the
+ * latter was removed in 6.18.66 along with the expectation timer.  Up
+ * to 6.18.60 the two are equivalent; on 6.18.66+ unexpect marks the
+ * expectation dead and the following nf_ct_expect_put() releases our
+ * find reference, with the next expectation check reclaiming it.
+ *
  * Returns true when the port was freed for the caller.
  */
 static bool fcc_claim_client_port(struct nf_conn *ct,
@@ -167,7 +173,7 @@ static bool fcc_claim_client_port(struct nf_conn *ct,
 		ntohs(tuple->dst.u.udp.port), ours ? "this" : "another");
 
 	if (ours)
-		nf_ct_remove_expect(held);
+		nf_ct_unexpect_related(held);
 
 	nf_ct_expect_put(held);
 	return ours;
