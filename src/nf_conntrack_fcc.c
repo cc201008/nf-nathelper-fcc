@@ -26,6 +26,7 @@
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
 #include <linux/module.h>
+#include <linux/version.h>
 #include <linux/moduleparam.h>
 #include <linux/skbuff.h>
 #include <linux/udp.h>
@@ -54,6 +55,7 @@ static const struct nf_conntrack_expect_policy fcc_exp_policy = {
 };
 
 static struct nf_conntrack_helper fcc_helper __read_mostly;
+static struct nf_conntrack_helper *fcc_helper_ptr __read_mostly;
 
 /*
  * All the work happens in nf_nat_fcc after source NAT has been decided;
@@ -82,19 +84,30 @@ static int __init nf_conntrack_fcc_init(void)
 		return -EINVAL;
 	}
 
-	/* 6.18.54 nf_ct_helper_init() returns void */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	/* 7.3: default_port/spec_port/id are gone; helper is not port-bound */
 	nf_ct_helper_init(&fcc_helper, NFPROTO_IPV4, IPPROTO_UDP,
-			  "fcc", 8027, port, 0,
+			  "fcc", &fcc_exp_policy, 0,
+			  fcc_help, NULL, THIS_MODULE);
+
+	ret = nf_conntrack_helper_register(&fcc_helper, &fcc_helper_ptr);
+#else
+	/* 6.18 ~ 7.2: use port, port so the helper name stays "fcc" */
+	nf_ct_helper_init(&fcc_helper, NFPROTO_IPV4, IPPROTO_UDP,
+			  "fcc", port, port, 0,
 			  &fcc_exp_policy, 0, fcc_help, NULL, THIS_MODULE);
 
 	ret = nf_conntrack_helper_register(&fcc_helper);
+	if (!ret)
+		fcc_helper_ptr = &fcc_helper;
+#endif
 	if (ret) {
 		pr_err("failed to register helper: %d\n", ret);
 		return ret;
 	}
 
 	pr_info("FCC conntrack helper r10: UDP port %u (helper name \"%s\")\n",
-		port, fcc_helper.name);
+		port, fcc_helper_ptr->name);
 
 	return 0;
 }
@@ -102,7 +115,7 @@ static int __init nf_conntrack_fcc_init(void)
 static void __exit nf_conntrack_fcc_exit(void)
 {
 	synchronize_rcu();
-	nf_conntrack_helper_unregister(&fcc_helper);
+	nf_conntrack_helper_unregister(fcc_helper_ptr);
 }
 
 module_init(nf_conntrack_fcc_init);

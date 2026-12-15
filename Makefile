@@ -15,7 +15,7 @@
 # Artifact: bin/targets/<board>/<subtarget>/packages/kmod-nf-nathelper-fcc-<kver>.apk
 #
 # FCC port configuration on the device: edit
-# /etc/modules.d/45-nf-nathelper-fcc and append the module parameter,
+# /etc/modules.d/nf-nathelper-fcc and append the module parameter,
 # e.g. "nf_conntrack_fcc port=8030", then restart the boot script.
 
 KERNEL_DIR  ?= /lib/modules/$(shell uname -r)/build
@@ -47,7 +47,7 @@ include $(INCLUDE_DIR)/kernel.mk
 
 PKG_NAME:=fcc-nathelper
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=10
+PKG_RELEASE:=11
 
 PKG_MAINTAINER:=ming
 PKG_LICENSE:=GPL-2.0
@@ -59,7 +59,7 @@ define KernelPackage/nf-nathelper-fcc
   TITLE:=FCC (Fast Channel Change) NAT helper
   DEPENDS:=+kmod-nf-conntrack +kmod-nf-nat
   FILES:=$(PKG_BUILD_DIR)/nf_conntrack_fcc.ko $(PKG_BUILD_DIR)/nf_nat_fcc.ko
-  AUTOLOAD:=$(call AutoLoad,45,nf_conntrack_fcc nf_nat_fcc)
+  AUTOLOAD:=$(call AutoProbe,nf_conntrack_fcc nf_nat_fcc)
 endef
 
 define KernelPackage/nf-nathelper-fcc/description
